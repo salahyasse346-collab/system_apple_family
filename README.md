@@ -1,4 +1,4 @@
-# 🍎 Apple Family
+#  Apple Family
 
 **A full-stack store, point-of-sale and repair-service management system for a phone & accessories shop — built with Flask and SQLite. Arabic (RTL) storefront with WhatsApp checkout, plus a protected admin dashboard for inventory, in-store sales, repairs, daily sales history and printable receipts.**
 
