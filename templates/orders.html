@@ -1,0 +1,79 @@
+{% extends "admin_base.html" %}
+{% block heading %}إدارة الطلبات{% endblock %}
+{% block content %}
+
+<section class="panel" style="padding:18px;margin-bottom:16px">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    {% for key, (label, _) in sections.items() %}
+      <a class="btn {{ '' if section==key else 'secondary' }}" href="/admin/orders?section={{ key }}">{{ label }} ({{ counts[key] }})</a>
+    {% endfor %}
+    <a class="btn {{ '' if section=='all' else 'secondary' }}" href="/admin/orders?section=all">الكل ({{ counts['all'] }})</a>
+  </div>
+  {% if section in ('confirmed', 'completed') %}
+    <p class="small" style="margin:14px 0 0">
+      إجمالي قيمة {{ sections[section][0] }}: <b>{{ "%.2f"|format(totals[section]) }} ج.م</b>
+      {% if section == 'completed' %}— الطلبات هنا محفوظة بشكل دائم ولا يمكن حذفها أو تعديل حالتها.{% endif %}
+    </p>
+  {% endif %}
+</section>
+
+<section class="panel" style="padding:18px">
+  <div class="table-wrap">
+    <table class="data-table">
+      <tr>
+        <th>رقم</th><th>العميل</th><th>الهاتف</th><th>تفاصيل المنتجات</th><th>الإجمالي</th>
+        <th>الحالة</th><th>التاريخ</th>
+        {% if section in ('confirmed', 'completed', 'all') %}<th>وقت التأكيد</th>{% endif %}
+        {% if section in ('completed', 'all') %}<th>وقت الإكمال</th>{% endif %}
+        <th>إجراء</th>
+      </tr>
+      {% for o in orders %}
+      <tr>
+        <td>#{{ o.id }}</td>
+        <td>{{ o.customer_name }}</td>
+        <td>{{ o.phone }}</td>
+        <td><details><summary>عرض</summary><pre style="white-space:pre-wrap">{{ o.items_json }}</pre></details></td>
+        <td>{{ "%.2f"|format(o.total) }} ج.م</td>
+        <td>
+          {% if o.completed_at %}
+            <span>{{ o.status }} 🔒</span>
+          {% else %}
+          <form class="inline-form" method="post" action="/admin/orders/{{ o.id }}/status">
+            <input type="hidden" name="section" value="{{ section }}">
+            <select name="status">
+              {% for st in statuses %}
+                {% if st != 'جديد' or not o.confirmed_at %}
+                  <option {{ "selected" if o.status==st }}>{{ st }}</option>
+                {% endif %}
+              {% endfor %}
+            </select>
+            <button class="btn secondary">{{ 'تأكيد / حفظ' if not o.confirmed_at else 'حفظ' }}</button>
+          </form>
+          {% endif %}
+        </td>
+        <td>{{ o.created_at|cairo }}</td>
+        {% if section in ('confirmed', 'completed', 'all') %}<td>{{ o.confirmed_at|cairo }}</td>{% endif %}
+        {% if section in ('completed', 'all') %}<td>{{ o.completed_at|cairo }}</td>{% endif %}
+        <td>
+          <div class="actions" style="display:flex;flex-wrap:nowrap;gap:8px;align-items:center">
+          <a class="btn secondary" href="/admin/invoice/order/{{ o.id }}?print=1" target="_blank">فاتورة</a>
+          {% if o.completed_at %}
+            <span class="small" title="سجل المكتمل محمي ولا يمكن حذفه">🔒 محفوظ</span>
+          {% else %}
+            <form class="delete-form" method="post" action="/admin/orders/{{ o.id }}/delete"
+                  data-confirm="تأكيد حذف الطلب #{{ o.id }}؟" data-empty="لا توجد طلبات.">
+              <button class="btn secondary">حذف</button>
+            </form>
+          {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="10">لا توجد طلبات في هذا القسم.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</section>
+
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='js/admin-actions.js') }}"></script>{% endblock %}

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ inv.title }}</title>
+<style>
+  /* عرض الورق: غيّره إلى 58mm لو الرول 58 */
+  :root { --w: 80mm; }
+  @page { size: var(--w) auto; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eee; font-family: Tahoma, Arial, sans-serif; color: #000; }
+  .receipt { width: var(--w); margin: 12px auto; background: #fff; padding: 4mm 4mm 6mm; font-size: 12px; line-height: 1.5; }
+  .center { text-align: center; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: 1px; }
+  .title { font-size: 14px; font-weight: 700; margin: 4px 0; }
+  hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+  .meta div { display: flex; justify-content: space-between; gap: 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: right; border-bottom: 1px solid #000; padding: 2px 0; font-size: 11px; }
+  td { padding: 3px 0; vertical-align: top; }
+  th.n, td.n { text-align: left; white-space: nowrap; padding-inline-start: 4px; }
+  .totals div { display: flex; justify-content: space-between; padding: 1px 0; }
+  .grand { font-size: 15px; font-weight: 700; border-top: 1px solid #000; margin-top: 3px; padding-top: 3px !important; }
+  .thanks { margin-top: 8px; font-size: 11px; }
+  .toolbar { text-align: center; margin: 12px; }
+  .toolbar button, .toolbar a { font: inherit; padding: 8px 18px; margin: 0 4px; cursor: pointer; }
+  @media print {
+    body { background: #fff; }
+    .receipt { margin: 0; }
+    .toolbar { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <button onclick="window.print()">طباعة</button>
+  <a href="javascript:history.back()">رجوع</a>
+</div>
+
+<div class="receipt">
+  <div class="center">
+    <h1>{{ shop_name }}</h1>
+    <div class="title">{{ inv.title }}</div>
+  </div>
+  <hr>
+  <div class="meta">
+    <div><span>التاريخ:</span><span>{{ inv.date }}</span></div>
+    <div><span>الوقت:</span><span>{{ inv.time }}</span></div>
+    {% if inv.customer %}<div><span>العميل:</span><span>{{ inv.customer }}</span></div>{% endif %}
+    {% if inv.phone %}<div><span>الهاتف:</span><span dir="ltr">{{ inv.phone }}</span></div>{% endif %}
+  </div>
+  <hr>
+  <table>
+    <tr><th>الصنف</th><th class="n">الكمية</th><th class="n">الإجمالي</th></tr>
+    {% for i in items %}
+    <tr>
+      <td>{{ i.name }}<br><small>{{ "%.2f"|format(i.unit) }} × {{ i.qty }}</small></td>
+      <td class="n">{{ i.qty }}</td>
+      <td class="n">{{ "%.2f"|format(i.sub) }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <hr>
+  <div class="totals">
+    {% if inv.discount %}
+      <div><span>المجموع</span><span>{{ "%.2f"|format(inv.subtotal) }} ج.م</span></div>
+      <div><span>الخصم</span><span>− {{ "%.2f"|format(inv.discount) }} ج.م</span></div>
+    {% endif %}
+    <div class="grand"><span>الإجمالي</span><span>{{ "%.2f"|format(inv.total) }} ج.م</span></div>
+  </div>
+  <hr>
+  <div class="center thanks">شكرًا لتعاملكم مع {{ shop_name }}</div>
+</div>
+
+<script>
+  if (new URLSearchParams(location.search).get("print") === "1") window.addEventListener("load", function () { window.print(); });
+</script>
+</body>
+</html>

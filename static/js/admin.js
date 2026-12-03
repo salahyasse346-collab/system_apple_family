@@ -1,0 +1,3 @@
+
+function editProduct(p){document.getElementById("p_id").value=p.id;document.getElementById("p_name").value=p.name;document.getElementById("p_category").value=p.category;document.getElementById("p_price").value=p.price;document.getElementById("p_stock").value=p.stock;document.getElementById("p_description").value=p.description||"";document.getElementById("existing_image").value=p.image||"";document.getElementById("p_active").checked=!!p.active;document.getElementById("productForm").scrollIntoView({behavior:"smooth"})}
+function resetProduct(){document.getElementById("productForm").reset();document.getElementById("p_id").value="";document.getElementById("existing_image").value=""}

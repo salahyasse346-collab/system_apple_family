@@ -1,0 +1,49 @@
+{% extends "admin_base.html" %}
+{% block heading %}المنتجات{% endblock %}
+{% block content %}
+
+<section class="panel" style="padding:18px;margin-bottom:22px">
+  <div class="field">
+    <label for="invSearch">ابحث عن منتج</label>
+    <input id="invSearch" list="invList" placeholder="اكتب اسم المنتج أو القسم..." autocomplete="off">
+    <datalist id="invList">{% for p in products %}<option value="{{ p.name }}"></option>{% endfor %}</datalist>
+  </div>
+
+  <div id="invDetail" style="display:none;margin-top:18px">
+    <h2 id="d_name" style="margin:0 0 4px"></h2>
+    <p class="small" style="margin:0 0 14px"><span id="d_cat"></span> — السعر: <span id="d_price"></span> — <span id="d_status"></span></p>
+    <div class="stats">
+      <div class="stat">المتبقي في المخزن<strong id="d_stock"></strong></div>
+      <div class="stat">المباع<strong id="d_sold"></strong></div>
+      <div class="stat">محجوز (طلبات جديدة)<strong id="d_reserved"></strong></div>
+      <div class="stat">إجمالي ما دخل المخزن<strong id="d_received"></strong></div>
+    </div>
+    <p class="small" style="margin:12px 0 0">
+      المباع = أونلاين <b id="d_online"></b> + من المحل <b id="d_store"></b> — إيرادات المنتج: <b id="d_revenue"></b>
+    </p>
+  </div>
+</section>
+
+<section class="panel" style="padding:18px">
+  <h2>كل المنتجات</h2>
+  <p class="small">اضغط على أي منتج لعرض تفاصيله.</p>
+  <div class="table-wrap">
+    <table class="data-table" id="invTable">
+      <tr><th>المنتج</th><th>القسم</th><th>السعر</th><th>المتبقي</th><th>المباع</th></tr>
+      {% for p in products %}
+      <tr data-id="{{ p.id }}" data-text="{{ (p.name ~ ' ' ~ p.category)|lower }}" style="cursor:pointer">
+        <td>{{ p.name }}</td>
+        <td>{{ p.category }}</td>
+        <td>{{ "%.2f"|format(p.price) }} ج.م</td>
+        <td{% if p.stock <= 3 %} style="color:#e5484d;font-weight:700"{% endif %}>{{ p.stock }}</td>
+        <td>{{ p.sold }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  <p id="invEmpty" class="muted" style="display:{{ 'none' if products else 'block' }}">{{ 'لا توجد منتجات مطابقة.' if products else 'لا توجد منتجات.' }}</p>
+</section>
+
+<script id="invData" type="application/json">{{ products|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='js/inventory.js') }}"></script>{% endblock %}

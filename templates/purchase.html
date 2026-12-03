@@ -1,0 +1,86 @@
+{% extends "admin_base.html" %}
+{% block heading %}طلب شراء{% endblock %}
+{% block content %}
+
+<section class="panel" style="padding:20px;margin-bottom:22px">
+  <h2>تسجيل شراء من المحل</h2>
+  <p class="small">استخدم هذا القسم عندما يشتري زبون من المحل مباشرة، فيتم خصم الكمية من المخزن وإضافة المبلغ لإجمالي المبيعات.</p>
+  <form method="post" action="/admin/purchase" id="purchaseForm">
+    <div class="grid form-grid">
+      <div class="field" style="position:relative">
+        <label for="pu_filter">بحث عن المنتج</label>
+        <input id="pu_filter" placeholder="اضغط لعرض المنتجات أو اكتب للبحث (الاسم أو القسم)..." autocomplete="off">
+        <div id="pu_results" style="display:none;position:absolute;inset-inline:0;top:100%;z-index:50;max-height:280px;overflow-y:auto;margin-top:4px;background:#101a2e;border:1px solid rgba(255,255,255,.18);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.5)"></div>
+      </div>
+      <div class="field">
+        <label for="pu_product">المنتج</label>
+        <select name="product_id" id="pu_product" required>
+          <option value="">اختر المنتج…</option>
+          {% for p in products %}
+          <option value="{{ p.id }}" data-price="{{ p.price }}" data-stock="{{ p.stock }}" data-search="{{ (p.name ~ ' ' ~ p.category)|lower }}" data-name="{{ p.name }}" data-cat="{{ p.category }}"{% if p.stock <= 0 %} disabled{% endif %}>{{ p.name }} — {{ "%.2f"|format(p.price) }} ج.م — {{ 'المتاح: ' ~ p.stock if p.stock > 0 else 'نفد' }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="pu_qty">الكمية <span class="small" id="pu_info"></span></label>
+        <input type="number" name="qty" id="pu_qty" min="1" max="999" step="1" value="1" required>
+      </div>
+      <div class="field">
+        <label for="pu_price">سعر القطعة (ج.م)</label>
+        <input type="number" name="unit_price" id="pu_price" min="0" step="0.01" placeholder="سعر المنتج الحالي">
+      </div>
+      <div class="field">
+        <label for="pu_discount">خصم (ج.م) — يُخصم من الإجمالي</label>
+        <input type="number" name="discount" id="pu_discount" min="0" step="0.01" placeholder="0">
+      </div>
+      <div class="field">
+        <label>اسم الزبون (اختياري)</label>
+        <input name="customer_name" maxlength="100">
+      </div>
+      <div class="field">
+        <label>رقم الهاتف (اختياري)</label>
+        <input name="phone" maxlength="25">
+      </div>
+      <div class="field">
+        <label>ملاحظة (اختياري)</label>
+        <input name="note" maxlength="300">
+      </div>
+    </div>
+    <p style="margin:14px 0 0">الصافي بعد الخصم: <strong id="pu_total">0.00 ج.م</strong></p>
+    <div class="actions" style="margin-top:16px"><button class="btn">تسجيل عملية الشراء</button></div>
+  </form>
+</section>
+
+<section class="panel" style="padding:18px">
+  <h2>آخر مبيعات المحل</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <tr><th>رقم</th><th>المنتج</th><th>الكمية</th><th>سعر القطعة</th><th>الخصم</th><th>الصافي</th><th>الزبون</th><th>التاريخ</th><th>إجراء</th></tr>
+      {% for s in sales %}
+      <tr>
+        <td>#{{ s.id }}</td>
+        <td>{{ s.product_name }}</td>
+        <td>{{ s.qty }}</td>
+        <td>{{ "%.2f"|format(s.unit_price) }} ج.م</td>
+        <td>{{ "%.2f"|format(s.discount or 0) }} ج.م</td>
+        <td>{{ "%.2f"|format(s.total) }} ج.م</td>
+        <td>{{ s.customer_name or '—' }}{% if s.phone %} — {{ s.phone }}{% endif %}</td>
+        <td>{{ s.created_at|cairo }}</td>
+        <td>
+          <div class="actions" style="display:flex;flex-wrap:nowrap;gap:8px;align-items:center">
+            <a class="btn secondary" href="/admin/invoice/store/{{ s.id }}?print=1" target="_blank">فاتورة</a>
+            <form method="post" action="/admin/purchase/{{ s.id }}/delete" style="margin:0" onsubmit="return confirm('حذف عملية البيع #{{ s.id }} وإرجاع الكمية للمخزن؟')">
+              <button class="btn secondary">حذف</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9">لا توجد مبيعات من المحل بعد.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</section>
+
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='js/purchase.js') }}"></script>{% endblock %}

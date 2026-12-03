@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Apple Family | كل احتياجات هاتفك{% endblock %}
+
+{% block body %}
+{% if video_exists %}
+<video class="page-background-video" autoplay muted loop playsinline aria-hidden="true">
+    <source src="{{ url_for('static', filename='video/hero.mp4') }}" type="video/mp4">
+</video>
+{% endif %}
+<div class="page-video-overlay" aria-hidden="true"></div>
+
+<header class="topbar">
+    <div class="container header-inner">
+        <button class="cart-btn" type="button" onclick="openCart()" aria-label="فتح السلة">
+            <span class="cart-icon" aria-hidden="true">🛒</span>
+            <span class="cart-label">السلة</span>
+            <span class="cart-count" id="cartCount">0</span>
+        </button>
+
+        <a class="brand" href="/" aria-label="Apple Family الصفحة الرئيسية">APPLE <b>FAMILY</b></a>
+
+        <nav class="nav" aria-label="القائمة الرئيسية">
+            <a href="#products">المتجر</a>
+            <a href="#services">الصيانة</a>
+            <a href="#about">من نحن</a>
+            <a class="btn secondary" href="/admin/login">دخول الإدارة</a>
+        </nav>
+    </div>
+</header>
+
+<main class="container">
+    <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+            <span class="eyebrow">YOUR TECH FAMILY</span>
+            <h1 id="hero-title">كل ما يحتاجه هاتفك،<br><span>في مكان واحد.</span></h1>
+            <p>هواتف، إكسسوارات وخدمات صيانة باهتمام يليق بيك. اختار احتياجاتك واطلبها بسهولة.</p>
+            <div class="actions hero-actions">
+                <a class="btn" href="#products">تسوق الآن ←</a>
+                <a class="btn secondary" href="#services">اطلب صيانة</a>
+            </div>
+        </div>
+
+        <section class="about-intro" id="about" aria-labelledby="about-title">
+            <span class="about-kicker">APPLE FAMILY</span>
+            <h2 id="about-title">كل احتياجاتك التقنية في مكان واحد</h2>
+            <p>
+                Apple Family وجهتك لعالم الهواتف والإكسسوارات والصيانة.
+                بنوفر لك منتجات متنوعة وخدمات نهتم فيها بالجودة وسهولة الاختيار،
+                علشان تلاقي اللي يناسب احتياجاتك في مكان واحد.
+            </p>
+            <div class="about-points" aria-label="خدمات Apple Family">
+                <span>هواتف وإكسسوارات</span>
+                <span>خدمات صيانة</span>
+                <span>اهتمام بالجودة</span>
+            </div>
+        </section>
+    </section>
+
+    <section class="section" id="products" aria-labelledby="products-title">
+        <div class="section-head">
+            <div>
+                <span class="eyebrow">OUR STORE</span>
+                <h2 id="products-title">اكتشف منتجاتنا</h2>
+                <p class="muted">اختار المنتج المناسب ليك، وتقدر تطلبه بسهولة من خلال الموقع.</p>
+            </div>
+        </div>
+
+        <div class="filters" id="filters" aria-label="تصنيف المنتجات">
+            <button class="chip active" data-category="الكل" type="button">الكل</button>
+            {% for c in products|map(attribute='category')|unique %}
+            <button class="chip" data-category="{{ c }}" type="button">{{ c }}</button>
+            {% endfor %}
+        </div>
+
+        <div class="grid" id="productGrid">
+            {% for p in products %}
+            <article class="product" data-category="{{ p.category }}">
+                <div class="product-img">
+                    {% if p.image %}
+                    <img src="{{ p.image }}" alt="{{ p.name }}" loading="lazy">
+                    {% else %}
+                    <span aria-hidden="true">📱</span>
+                    {% endif %}
+                </div>
+                <div class="product-body">
+                    <span class="small">{{ p.category }}</span>
+                    <h3>{{ p.name }}</h3>
+                    <p class="muted">{{ p.description }}</p>
+                    <div class="product-actions">
+                        <div>
+                            <div class="price">{{ "%.2f"|format(p.price) }} ج.م</div>
+                            <div class="stock">
+                                {% if p.stock > 0 %}
+                                متاح: {{ p.stock }}
+                                {% else %}
+                                غير متوفر
+                                {% endif %}
+                            </div>
+                        </div>
+                        <button class="btn" type="button"
+                            {% if p.stock <= 0 %}disabled{% endif %}
+                            onclick='addToCart({{ p.id }}, {{ p.name|tojson }}, {{ p.price }}, {{ p.stock }}, this)'>
+                            أضف للسلة +
+                        </button>
+                    </div>
+                </div>
+            </article>
+            {% else %}
+            <p>لا توجد منتجات حاليًا.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="section" id="services" aria-labelledby="services-title">
+        <div class="service-wrap">
+            <div class="service-copy">
+                <span class="eyebrow">REPAIR &amp; CARE</span>
+                <h2 id="services-title">محتاج صيانة؟<br>إحنا معاك.</h2>
+                <p class="muted">
+                    بنستقبل طلبات صيانة الهواتف لمشكلات الشاشات والبطاريات والشحن
+                    والسوفت وير والكاميرات والصوت وغيرها، مع فحص الجهاز وتحديد العطل.
+                </p>
+            </div>
+
+            <form class="service-form" id="serviceForm">
+                <h3>اطلب صيانة</h3>
+                <div class="field">
+                    <label for="service-name">الاسم</label>
+                    <input id="service-name" name="name" required maxlength="100" autocomplete="name">
+                </div>
+                <div class="field">
+                    <label for="service-phone">رقم الهاتف</label>
+                    <input id="service-phone" name="phone" required inputmode="tel" autocomplete="tel">
+                </div>
+                <div class="field">
+                    <label for="service-device">نوع الجهاز</label>
+                    <input id="service-device" name="device" placeholder="مثال: iPhone 13 Pro" required>
+                </div>
+                <div class="field">
+                    <label for="service-issue">وصف العطل</label>
+                    <textarea id="service-issue" name="issue" rows="4" required></textarea>
+                </div>
+                <button class="btn whatsapp" type="submit">إرسال طلب الصيانة عبر واتساب</button>
+                <p class="small" id="serviceMessage" aria-live="polite"></p>
+            </form>
+        </div>
+    </section>
+</main>
+
+<footer class="footer">
+    <div class="container footer-inner">
+        <strong class="footer-brand">APPLE <span>FAMILY</span></strong>
+        <p>كل احتياجاتك من الهواتف والإكسسوارات والصيانة في مكان واحد.</p>
+        <p>للتواصل: <a href="tel:01100908277" dir="ltr">01100908277</a></p>
+        <small>© Apple Family — جميع الحقوق محفوظة</small>
+        <a class="dev-credit" dir="ltr" href="https://salahyasse346-collab.github.io/My_Portfolio/" target="_blank" rel="noopener noreferrer" aria-label="Developer: Salah Yasser — portfolio">
+            <span class="dev-code" aria-hidden="true">&lt;/&gt;</span>
+            <span class="dev-label">Dev</span>
+            <span class="dev-name">Salah Yasser</span>
+        </a>
+    </div>
+</footer>
+
+<div class="modal" id="cartModal" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+    <div class="modal-card">
+        <div class="cart-modal-head">
+            <h2 id="cart-title">سلة المشتريات</h2>
+            <button class="btn secondary" type="button" onclick="closeCart()">إغلاق</button>
+        </div>
+        <div id="cartItems"></div>
+        <h3 id="cartTotal">الإجمالي: 0 ج.م</h3>
+        <form id="checkoutForm">
+            <h3>بيانات العميل</h3>
+            <div class="field">
+                <label for="checkout-name">الاسم</label>
+                <input id="checkout-name" name="name" required maxlength="100" autocomplete="name">
+            </div>
+            <div class="field">
+                <label for="checkout-phone">رقم الهاتف</label>
+                <input id="checkout-phone" name="phone" required inputmode="tel" autocomplete="tel">
+            </div>
+            <button class="btn whatsapp" type="submit">تأكيد الطلب والمتابعة إلى واتساب</button>
+            <p class="small" id="checkoutMessage" aria-live="polite"></p>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/store.js') }}"></script>
+{% endblock %}

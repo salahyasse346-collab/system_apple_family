@@ -1,0 +1,79 @@
+{% extends "admin_base.html" %}
+{% block heading %}إجمالي المبيعات{% endblock %}
+{% block content %}
+
+<style>
+  #moneyToggle svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .money { transition: filter .15s ease; }
+  #salesWrap.money-hidden .money { filter: blur(9px); user-select: none; pointer-events: none; }
+</style>
+
+<div style="margin-bottom:14px">
+  <button type="button" class="btn secondary" id="moneyToggle" aria-pressed="false" aria-label="إخفاء الأرصدة" title="إخفاء الأرصدة" style="padding:9px 14px;line-height:0"></button>
+</div>
+
+<div id="salesWrap">
+<div class="stats">
+  <div class="stat">إجمالي المبيعات<strong class="money">{{ "%.2f"|format(totals.grand) }} ج.م</strong></div>
+  <div class="stat">مبيعات اليوم<strong class="money">{{ "%.2f"|format(totals.today) }} ج.م</strong></div>
+  <div class="stat">مبيعات هذا الشهر<strong class="money">{{ "%.2f"|format(totals.month) }} ج.م</strong></div>
+</div>
+
+<div class="stats" style="margin-top:14px">
+  <div class="stat">طلبات أونلاين مكتملة<strong class="money">{{ "%.2f"|format(totals.online) }} ج.م</strong></div>
+  <div class="stat">مبيعات المحل (طلب شراء)<strong class="money">{{ "%.2f"|format(totals.store) }} ج.م</strong></div>
+  <div class="stat">الصيانة (تم التسليم)<strong class="money">{{ "%.2f"|format(totals.repair) }} ج.م</strong></div>
+</div>
+
+<p class="small" style="margin:12px 0 0">
+  لا تشمل الإجمالي: طلبات أونلاين مؤكدة لم تكتمل بعد بقيمة <span class="money">{{ "%.2f"|format(totals.pending) }} ج.م</span> — تُضاف تلقائيًا عند تحويلها إلى «مكتمل».
+</p>
+{% if totals.unpriced %}
+<div class="flash error" style="margin-top:12px">يوجد {{ totals.unpriced }} طلب صيانة تم تسليمه بدون تكلفة مسجلة. أدخل التكلفة من صفحة <a href="/admin/services?section=completed">طلبات الصيانة</a> لتُحتسب هنا.</div>
+{% endif %}
+
+<section class="panel" style="padding:18px;margin-top:22px">
+  <h2>سجل الأموال الداخلة</h2>
+  {% set labels = {'order': 'طلب أونلاين', 'store': 'بيع من المحل', 'repair': 'صيانة'} %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <tr><th>النوع</th><th>التفاصيل</th><th>المبلغ</th><th>التاريخ</th></tr>
+      {% for r in ledger %}
+      <tr>
+        <td>{{ labels[r.kind] }}</td>
+        <td>{{ r.descr }}</td>
+        <td><span class="money">{{ "%.2f"|format(r.amount) }} ج.م</span></td>
+        <td>{{ r.at|cairo }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4">لا توجد مبيعات مسجلة بعد.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% if ledger|length >= 200 %}<p class="small">يتم عرض آخر 200 عملية فقط (الإجماليات أعلاه تشمل الكل).</p>{% endif %}
+</section>
+</div>
+
+<script>
+(function () {
+  var wrap = document.getElementById("salesWrap"), btn = document.getElementById("moneyToggle");
+  var EYE = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+  var EYE_OFF = EYE + '<path d="M3 3l18 18"/>';
+  function apply(hidden) {
+    wrap.classList.toggle("money-hidden", hidden);
+    btn.setAttribute("aria-pressed", hidden);
+    // struck-through eye = "hide" action; plain eye = "show" action
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (hidden ? EYE : EYE_OFF) + '</svg>';
+    var label = hidden ? "إظهار الأرصدة" : "إخفاء الأرصدة";
+    btn.setAttribute("aria-label", label);
+    btn.title = label;
+    try { localStorage.setItem("hideMoney", hidden ? "1" : "0"); } catch (e) {}
+  }
+  var saved = false;
+  try { saved = localStorage.getItem("hideMoney") === "1"; } catch (e) {}
+  apply(saved);
+  btn.addEventListener("click", function () { apply(!wrap.classList.contains("money-hidden")); });
+})();
+</script>
+
+{% endblock %}

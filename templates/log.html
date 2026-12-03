@@ -1,0 +1,134 @@
+{% extends "admin_base.html" %}
+{% block heading %}سجل المبيعات{% endblock %}
+{% block content %}
+
+<style>
+  .log-row { cursor: pointer; }
+  .log-row:hover { background: rgba(120, 150, 230, .08); }
+  .log-row:focus-visible { outline: 2px solid var(--accent2); outline-offset: -2px; }
+  .log-row .chev { display: inline-block; margin-inline-end: 8px; color: var(--muted); transition: transform .2s ease; }
+  .log-row.open .chev { transform: rotate(90deg); color: var(--accent2); }
+  .log-row.open { background: rgba(120, 150, 230, .10); }
+  .log-detail > td { background: rgba(14, 24, 40, .65); padding: 16px 18px !important; }
+  .log-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 20px; }
+  .log-grid > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .log-grid b { overflow-wrap: anywhere; }
+  .log-note { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-inline-start: 3px solid var(--accent2); border-radius: 10px; background: rgba(104, 211, 145, .06); }
+  .log-note p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.9; }
+  .log-note.empty p { color: var(--muted); }
+  .log-items { margin-top: 14px; width: 100%; border-collapse: collapse; }
+  .log-items th, .log-items td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--line); font-size: .92rem; }
+  .log-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
+</style>
+
+<section class="panel" style="padding:18px;margin-bottom:16px">
+  <p class="small" style="margin:0 0 14px">
+    كل عملية (بيع، طلب، صيانة، تعديل، حذف) بتتسجّل هنا بتفاصيلها ووقتها وبتفضل محفوظة بشكل دائم، حتى لو اتصفّرت مبيعات اليوم أو اتحذف الطلب أو المنتج.
+  </p>
+
+  <div class="actions" style="align-items:center;margin-bottom:14px">
+    <a class="btn secondary" href="/admin/log?date={{ prev_day }}&kind={{ kind }}&q={{ q|urlencode }}">→ اليوم السابق</a>
+    <form method="get" action="/admin/log" class="inline-form" style="gap:8px">
+      <input type="date" name="date" value="{{ day }}" onchange="this.form.submit()" style="padding:9px;border-radius:10px;border:1px solid var(--line);background:#111c2e;color:var(--text)">
+      <input type="hidden" name="kind" value="{{ kind }}">
+      <input type="hidden" name="q" value="{{ q }}">
+    </form>
+    <a class="btn secondary" href="/admin/log?date={{ next_day }}&kind={{ kind }}&q={{ q|urlencode }}">اليوم التالي ←</a>
+    {% if not is_today %}<a class="btn" href="/admin/log">النهاردة</a>{% endif %}
+  </div>
+
+  <form method="get" action="/admin/log" class="actions" style="align-items:end">
+    <input type="hidden" name="date" value="{{ day }}">
+    <div class="field" style="margin:0;min-width:220px;flex:1">
+      <label for="logQ">بحث في تفاصيل اليوم (الأسماء والمنتجات والملاحظات)</label>
+      <input id="logQ" name="q" value="{{ q }}" placeholder="اسم منتج، زبون، رقم تليفون، ملاحظة...">
+    </div>
+    <div class="field" style="margin:0">
+      <label for="logKind">النوع</label>
+      <select id="logKind" name="kind">
+        <option value="all"{% if kind == 'all' %} selected{% endif %}>الكل</option>
+        {% for k, label in kinds.items() %}<option value="{{ k }}"{% if kind == k %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn">بحث</button>
+    {% if q or kind != 'all' %}<a class="btn secondary" href="/admin/log?date={{ day }}">مسح الفلتر</a>{% endif %}
+  </form>
+</section>
+
+<div class="stats" style="margin-bottom:16px">
+  <div class="stat">عدد العمليات في اليوم<strong>{{ summary.events }}</strong></div>
+  <div class="stat">إيراد اليوم (صافي)<strong>{{ "%.2f"|format(summary.income) }} ج.م</strong>{% if summary.reversed %}<span class="small">بعد خصم {{ "%.2f"|format(summary.reversed) }} ج.م مبيعات محذوفة</span>{% endif %}</div>
+  <div class="stat">عمليات الحذف<strong>{{ summary.deleted }}</strong></div>
+  <div class="stat">مبيعات محذوفة (اتخصمت من الإيراد)<strong style="color:var(--danger)">{{ "%.2f"|format(summary.reversed) }} ج.م</strong>{% if summary.unpaid_deleted %}<span class="small">+ {{ "%.2f"|format(summary.unpaid_deleted) }} ج.م طلبات/صيانة محذوفة لم تكتمل (لم تدخل الإيراد)</span>{% endif %}</div>
+</div>
+
+<section class="panel" style="padding:18px;margin-bottom:16px">
+  <h2>اللي اتباع في اليوم ده</h2>
+  <p class="small" style="margin:0 0 10px">الأرقام صافية: مبيعات المحل اللي اتحذفت بتتخصم يوم حذفها.</p>
+  <div class="table-wrap">
+    <table class="data-table">
+      <tr><th>الصنف</th><th>الكمية</th><th>المبلغ</th></tr>
+      {% for s in sold %}
+      <tr><td>{{ s.name }}</td><td>{{ s.qty }}</td><td>{{ "%.2f"|format(s.amount) }} ج.م</td></tr>
+      {% else %}
+      <tr><td colspan="3">لا توجد مبيعات مسجلة في هذا اليوم.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</section>
+
+<section class="panel" style="padding:18px">
+  <h2>تفاصيل العمليات{% if q or kind != 'all' %} <span class="small">(بعد الفلتر: {{ events|length }})</span>{% endif %}</h2>
+  <p class="small" style="margin:0 0 10px">اضغط على أي عملية لعرض تفاصيلها كاملة بما فيها الملاحظة المكتوبة وقت الشراء.</p>
+  <div class="table-wrap">
+    <table class="data-table" id="logTable">
+      <tr><th>الوقت</th><th>النوع</th><th>العملية</th><th>التفاصيل</th><th>المبلغ</th></tr>
+      {% for e in events %}
+      <tr class="log-row" tabindex="0" role="button" aria-expanded="false" aria-controls="log-d{{ e.id }}"{% if e.is_delete %} style="background:rgba(223,133,139,.10)"{% endif %}>
+        <td style="white-space:nowrap" dir="ltr">{{ e.time }}</td>
+        <td>{{ e.kind }}</td>
+        <td><b{% if e.is_delete %} style="color:var(--danger)"{% endif %}>{{ e.action }}</b></td>
+        <td><span class="chev" aria-hidden="true">▸</span>{{ e.details }}{% if e.note %} <span class="small" title="فيها ملاحظة">📝</span>{% endif %}</td>
+        <td style="white-space:nowrap">{% if e.amount or e.income %}{{ "%.2f"|format(e.amount) }} ج.م{% else %}—{% endif %}</td>
+      </tr>
+      <tr class="log-detail" id="log-d{{ e.id }}" hidden>
+        <td colspan="5">
+          {% if e.fields %}
+          <div class="log-grid">
+            {% for label, value in e.fields %}
+            <div><span class="small">{{ label }}</span><b>{{ value }}</b></div>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          {% if e.note is not none %}
+          <div class="log-note{% if not e.note %} empty{% endif %}">
+            <span class="small">الملاحظة المكتوبة وقت الشراء</span>
+            <p>{{ e.note if e.note else 'لا توجد ملاحظة.' }}</p>
+          </div>
+          {% endif %}
+
+          {% if e.lines %}
+          <table class="log-items">
+            <tr><th>الصنف</th><th>الكمية</th><th>المبلغ</th></tr>
+            {% for it in e.lines %}
+            <tr><td>{{ it.name }}</td><td>{{ it.qty }}</td><td>{{ "%.2f"|format(it.amount) }} ج.م</td></tr>
+            {% endfor %}
+          </table>
+          {% endif %}
+
+          <div class="log-foot">
+            <span class="small">{{ e.date }} — {{ e.time }} — رقم القيد في السجل #{{ e.id }}</span>
+            {% if e.invoice %}<a class="btn secondary" href="{{ e.invoice }}" target="_blank" rel="noopener">فاتورة</a>{% endif %}
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">لا توجد عمليات {% if q or kind != 'all' %}مطابقة للفلتر{% else %}في هذا اليوم{% endif %}.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</section>
+
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/log.js') }}"></script>{% endblock %}

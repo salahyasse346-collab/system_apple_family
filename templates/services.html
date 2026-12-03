@@ -1,0 +1,102 @@
+{% extends "admin_base.html" %}
+{% block heading %}طلبات الصيانة{% endblock %}
+{% block content %}
+
+<section class="panel" style="padding:20px;margin-bottom:16px">
+  <h2>إضافة طلب صيانة من الإدارة</h2>
+  <form method="post" action="/admin/services/add">
+    <div class="grid form-grid">
+      <div class="field"><label>اسم العميل</label><input name="customer_name" maxlength="100" required></div>
+      <div class="field"><label>رقم الهاتف</label><input name="phone" maxlength="25" required></div>
+      <div class="field"><label>الجهاز</label><input name="device" maxlength="100" required></div>
+      <div class="field"><label>وصف العطل</label><input name="issue" maxlength="1500" required></div>
+      <div class="field"><label>التكلفة (ج.م)</label><input type="number" name="price" min="0" step="0.01" placeholder="اختياري الآن"></div>
+      <div class="field"><label>خصم (ج.م)</label><input type="number" name="discount" min="0" step="0.01" placeholder="يُخصم من التكلفة"></div>
+      <div class="field"><label>الحالة</label><select name="status">{% for st in statuses %}<option>{{ st }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="actions" style="margin-top:16px"><button class="btn">إضافة الطلب</button></div>
+  </form>
+</section>
+
+<div class="stats" style="margin-bottom:16px">
+  <div class="stat">إجمالي الصيانة المكتملة (بعد الخصم)<strong>{{ "%.2f"|format(repair_total) }} ج.م</strong></div>
+</div>
+
+<section class="panel" style="padding:18px;margin-bottom:16px">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    {% for key, (label, _) in sections.items() %}
+      <a class="btn {{ '' if section==key else 'secondary' }}" href="/admin/services?section={{ key }}">{{ label }} ({{ counts[key] }})</a>
+    {% endfor %}
+    <a class="btn {{ '' if section=='all' else 'secondary' }}" href="/admin/services?section=all">الكل ({{ counts['all'] }})</a>
+  </div>
+  {% if section == 'completed' %}
+    <p class="small" style="margin:14px 0 0">طلبات الصيانة هنا (تم التسليم) محفوظة بشكل دائم ولا يمكن حذفها أو تعديل حالتها.</p>
+  {% endif %}
+</section>
+
+<section class="panel" style="padding:18px">
+  <div class="table-wrap">
+    <table class="data-table">
+      <tr>
+        <th>رقم</th><th>العميل</th><th>الهاتف</th><th>الجهاز</th><th>وصف العطل</th><th>الحالة</th><th>التكلفة / الخصم / الصافي</th><th>التاريخ</th>
+        {% if section in ('completed', 'all') %}<th>وقت الإكمال</th>{% endif %}
+        <th>إجراء</th>
+      </tr>
+      {% for s in services %}
+      <tr>
+        <td>#{{ s.id }}</td>
+        <td>{{ s.customer_name }}</td>
+        <td>{{ s.phone }}</td>
+        <td>{{ s.device }}</td>
+        <td>{{ s.issue }}</td>
+        <td>
+          {% if s.completed_at %}
+            <span>{{ s.status }} 🔒</span>
+          {% else %}
+          <form class="inline-form" method="post" action="/admin/services/{{ s.id }}/status">
+            <input type="hidden" name="section" value="{{ section }}">
+            <select name="status">
+              {% for st in statuses %}<option {{ "selected" if s.status==st }}>{{ st }}</option>{% endfor %}
+            </select>
+            <button class="btn secondary">حفظ</button>
+          </form>
+          {% endif %}
+        </td>
+        <td>
+          {% if s.completed_at and s.price > 0 %}
+            <span>{{ "%.2f"|format(s.price) }} − {{ "%.2f"|format(s.discount) }} = <b>{{ "%.2f"|format(s.price - s.discount) }} ج.م</b> 🔒</span>
+          {% else %}
+          <form class="inline-form" method="post" action="/admin/services/{{ s.id }}/price">
+            <input type="hidden" name="section" value="{{ section }}">
+            <input type="number" name="price" min="0" step="0.01" value="{{ '%.2f'|format(s.price or 0) }}" style="width:90px" title="التكلفة">
+            <input type="number" name="discount" min="0" step="0.01" value="{{ '%.2f'|format(s.discount or 0) }}" style="width:80px" title="الخصم">
+            <button class="btn secondary">حفظ</button>
+          </form>
+          {% if s.price %}<span class="small">الصافي: {{ "%.2f"|format(s.price - s.discount) }} ج.م</span>{% endif %}
+          {% endif %}
+        </td>
+        <td>{{ s.created_at|cairo }}</td>
+        {% if section in ('completed', 'all') %}<td>{{ s.completed_at|cairo }}</td>{% endif %}
+        <td>
+          <div class="actions" style="display:flex;flex-wrap:nowrap;gap:8px;align-items:center">
+          <a class="btn secondary" href="/admin/invoice/service/{{ s.id }}?print=1" target="_blank">فاتورة</a>
+          {% if s.completed_at %}
+            <span class="small" title="سجل المكتمل محمي ولا يمكن حذفه">🔒 محفوظ</span>
+          {% else %}
+            <form class="delete-form" method="post" action="/admin/services/{{ s.id }}/delete"
+                  data-confirm="تأكيد حذف طلب الصيانة #{{ s.id }}؟" data-empty="لا توجد طلبات صيانة.">
+              <button class="btn secondary">حذف</button>
+            </form>
+          {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="10">لا توجد طلبات صيانة في هذا القسم.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</section>
+
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='js/admin-actions.js') }}"></script>{% endblock %}
